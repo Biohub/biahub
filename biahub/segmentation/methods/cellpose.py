@@ -20,104 +20,32 @@ A fourth: the cpdino models need the ``dinov3`` package, which only biahub's opt
 ``cpdino`` extra installs (it is not on PyPI and has its own licence). Without it cellpose
 only logs "Could not import CPDINO" and fails when the model is built.
 ``check_cellpose_model_name`` stops at ``--init`` with the install command instead.
+
+``cellpose_device`` now lives in :mod:`biahub.segmentation.devices` and the weight copy in
+:mod:`biahub.segmentation.staging`; they are shared with the other backends.
 """
 
 import getpass
 import importlib.util
 import logging
 import os
-import shutil
 import sys
-import time
 
 from pathlib import Path
 
 import click
+import numpy as np
 import torch
 
+from biahub.segmentation.staging import _copy_weight
+
 logger = logging.getLogger(__name__)
-
-# Attempts for each node-local cellpose weight copy. ESTALE on the NFS home export
-# is transient and is the very thing staging exists to avoid, so retry the copy
-# before giving up and reading the weights over NFS. See stage_cellpose_weights.
-_STAGE_ATTEMPTS = 3
-
-
-def cellpose_device(gpu: bool) -> torch.device:
-    """Resolve the torch device for cellpose, refusing a silent CPU fallback.
-
-    Left to itself, cellpose picks its device in ``cellpose.core.assign_device``,
-    which probes CUDA inside a bare ``except: pass`` and quietly returns the CPU
-    whenever the probe fails — a transient CUDA init error on a busy node included.
-    Nothing in the logs distinguishes the two devices, and on an A6000 against a
-    1664x1193 frame the CPU is 130x slower (2.0 s vs 264 s per frame), so a
-    three-minute task silently runs for hours. Probing here surfaces the real CUDA
-    error and fails the task in seconds instead, which lets the caller (or the
-    workflow) retry on a fresh allocation.
-
-    Parameters
-    ----------
-    gpu : bool
-        Whether GPU segmentation was requested.
-
-    Returns
-    -------
-    torch.device
-        ``cuda:0`` — the GPU SLURM allocated, via CUDA_VISIBLE_DEVICES — when
-        ``gpu`` is set, ``cpu`` otherwise.
-
-    Raises
-    ------
-    RuntimeError
-        If ``gpu`` is set but CUDA cannot be used on this host.
-    """
-    if not gpu:
-        return torch.device("cpu")
-
-    device = torch.device("cuda:0")
-    try:
-        torch.zeros(1).to(device)
-    except Exception as exc:
-        raise RuntimeError(
-            "GPU segmentation was requested but CUDA is unusable on this host "
-            f"(CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES')!r}): {exc}. "
-            "Refusing to fall back to the CPU, which is ~130x slower for cellpose. "
-            "Ask for the CPU explicitly to segment on it deliberately "
-            "(tracking: cellpose_config.gpu: false)."
-        ) from exc
-    return device
 
 
 def _cellpose_models_dir() -> Path:
     """Return the directory cellpose loads its weights from."""
     env_dir = os.environ.get("CELLPOSE_LOCAL_MODELS_PATH")
     return Path(env_dir) if env_dir else Path.home() / ".cellpose" / "models"
-
-
-def _copy_weight(source: Path, dest: Path) -> None:
-    """Copy ``source`` to ``dest``, skipping a copy that is already there.
-
-    The bytes land on a private temporary name and are renamed into place, so tasks
-    staging concurrently on the same node never read a half-written file and the
-    loser of the race just overwrites with identical content. Weights are matched
-    on size alone: they are ~1.2 GB and immutable once downloaded, so hashing them
-    on every task would cost more than the read this function avoids.
-    """
-    if dest.is_file() and dest.stat().st_size == source.stat().st_size:
-        return
-
-    partial = dest.with_name(f".{dest.name}.{os.getpid()}.partial")
-    for attempt in range(1, _STAGE_ATTEMPTS + 1):
-        try:
-            shutil.copyfile(source, partial)
-            break
-        except OSError as exc:
-            partial.unlink(missing_ok=True)
-            if attempt == _STAGE_ATTEMPTS:
-                raise
-            logger.warning("Retrying copy of %s to node-local scratch: %r", source, exc)
-            time.sleep(attempt)
-    os.replace(partial, dest)
 
 
 def stage_cellpose_weights() -> Path | None:
@@ -295,3 +223,21 @@ def warm_cellpose_weights(pretrained_model: str = "cpsam_v2") -> Path | None:
 
     click.echo(f"Cellpose weights ready: {weights}")
     return weights
+
+
+def segment(czyx_data: np.ndarray, model, cellpose_model) -> np.ndarray:
+    """Segment a CZYX image with a loaded cellpose model; returns (Z, Y, X) labels."""
+    # Cellpose 4 refuses a z axis for 2D processing, so a 2D model gets the (C, Y, X)
+    # plane of the Z=1 input and a 3D model the (C, Z, Y, X) stack. It also ignores
+    # `channels` and keeps the first 3 channels it is given, so pass only the
+    # configured ones.
+    if model.is_3d:
+        image, z_axis = czyx_data[model.channel_indices], 1
+    else:
+        image, z_axis = czyx_data[model.channel_indices, 0], None
+    segmentation, _, _ = cellpose_model.eval(
+        image, channel_axis=0, z_axis=z_axis, **model.eval_args
+    )
+    # Cellpose squeezes singleton axes; restore the (Z, Y, X) shape the output
+    # plate expects (Z is 1 for a 2D model).
+    return np.reshape(segmentation, image.shape[1:] if model.is_3d else (1, *image.shape[-2:]))

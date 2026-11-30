@@ -232,13 +232,13 @@ def test_a_mixed_config_runs_each_backend(fake_cellpose, fake_microsam):
 
 
 def test_check_accepts_a_finetuned_model(fake_microsam):
-    from biahub.utils.microsam import check_microsam_model
+    from biahub.segmentation.methods.microsam import check_microsam_model
 
     check_microsam_model("hvit_b_cells", "apg")
 
 
 def test_check_refuses_an_unknown_name(fake_microsam):
-    from biahub.utils.microsam import check_microsam_model
+    from biahub.segmentation.methods.microsam import check_microsam_model
 
     with pytest.raises(ValueError, match="Unknown micro-sam model 'vit_b_lm'"):
         check_microsam_model("vit_b_lm", "ais")
@@ -246,7 +246,7 @@ def test_check_refuses_an_unknown_name(fake_microsam):
 
 def test_check_refuses_a_backbone_without_decoder_for_ais(fake_microsam):
     # The plain SAM2 backbones have no decoder: only AMG can use them.
-    from biahub.utils.microsam import check_microsam_model
+    from biahub.segmentation.methods.microsam import check_microsam_model
 
     with pytest.raises(ValueError, match="amg"):
         check_microsam_model("hvit_b", "ais")
@@ -254,21 +254,21 @@ def test_check_refuses_a_backbone_without_decoder_for_ais(fake_microsam):
 
 
 def test_check_says_how_to_install_micro_sam(no_microsam):
-    from biahub.utils.microsam import check_microsam_model
+    from biahub.segmentation.methods.microsam import check_microsam_model
 
     with pytest.raises(ImportError, match=r"biahub\[microsam\]"):
         check_microsam_model("hvit_b_cells", "ais")
 
 
 def test_warm_fetches_the_model_and_its_decoder(fake_microsam):
-    from biahub.utils.microsam import warm_microsam_weights
+    from biahub.segmentation.methods.microsam import warm_microsam_weights
 
     warm_microsam_weights("hvit_b_cells")
     assert fake_microsam.fetched == ["hvit_b_cells", "hvit_b_cells_decoder"]
 
 
 def test_warm_skips_a_checkpoint_file(fake_microsam, tmp_path):
-    from biahub.utils.microsam import warm_microsam_weights
+    from biahub.segmentation.methods.microsam import warm_microsam_weights
 
     ckpt = tmp_path / "best.pt"
     ckpt.write_bytes(b"")
@@ -289,7 +289,7 @@ def test_warm_skips_a_checkpoint_file(fake_microsam, tmp_path):
     ],
 )
 def test_check_accepts_the_engines_own_eval_args(fake_microsam, engine, eval_args):
-    from biahub.utils.microsam import check_microsam_model
+    from biahub.segmentation.methods.microsam import check_microsam_model
 
     check_microsam_model("hvit_b_cells", engine, eval_args)
 
@@ -307,14 +307,14 @@ def test_check_accepts_the_engines_own_eval_args(fake_microsam, engine, eval_arg
 def test_check_refuses_eval_args_the_engine_does_not_take(
     fake_microsam, engine, eval_args, bad
 ):
-    from biahub.utils.microsam import check_microsam_model
+    from biahub.segmentation.methods.microsam import check_microsam_model
 
     with pytest.raises(ValueError, match=rf"{bad}.*{engine}"):
         check_microsam_model("hvit_b_cells", engine, eval_args)
 
 
 def test_check_refuses_an_unknown_ais_mode(fake_microsam):
-    from biahub.utils.microsam import check_microsam_model
+    from biahub.segmentation.methods.microsam import check_microsam_model
 
     with pytest.raises(ValueError, match="mode"):
         check_microsam_model("hvit_b_cells", "ais", {"mode": "watershed"})
@@ -341,7 +341,7 @@ def test_stage_copies_the_model_and_decoder_to_scratch(fake_microsam):
 
     from pathlib import Path
 
-    from biahub.utils.microsam import stage_microsam_weights
+    from biahub.segmentation.methods.microsam import stage_microsam_weights
 
     shared = _shared_weights(["hvit_b_cells", "hvit_b_cells_decoder", "hvit_t_cells"])
     dest = stage_microsam_weights(["hvit_b_cells"])
@@ -357,7 +357,7 @@ def test_stage_copies_the_model_and_decoder_to_scratch(fake_microsam):
 
 
 def test_stage_twice_is_a_no_op(fake_microsam):
-    from biahub.utils.microsam import stage_microsam_weights
+    from biahub.segmentation.methods.microsam import stage_microsam_weights
 
     _shared_weights(["hvit_b_cells", "hvit_b_cells_decoder"])
     first = stage_microsam_weights(["hvit_b_cells"])
@@ -369,7 +369,7 @@ def test_stage_without_shared_weights_still_moves_the_cache_to_scratch(fake_micr
     # temporary embeddings must still not be written to the shared cache.
     import os
 
-    from biahub.utils.microsam import stage_microsam_weights
+    from biahub.segmentation.methods.microsam import stage_microsam_weights
 
     dest = stage_microsam_weights(["hvit_b_cells"])
     assert os.environ["MICROSAM_CACHEDIR"] == os.fspath(dest)
@@ -392,7 +392,7 @@ def test_segment_stages_before_building_the_model(fake_microsam):
 
 
 def test_warm_fetches_a_plain_backbone(fake_microsam):
-    from biahub.utils.microsam import warm_microsam_weights
+    from biahub.segmentation.methods.microsam import warm_microsam_weights
 
     warm_microsam_weights("hvit_b")
     assert fake_microsam.fetched == ["hvit_b"]

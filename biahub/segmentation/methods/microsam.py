@@ -21,7 +21,7 @@ from typing import Any
 import click
 import numpy as np
 
-from biahub.utils.cellpose import _copy_weight
+from biahub.segmentation.staging import _copy_weight
 
 logger = logging.getLogger(__name__)
 
@@ -233,3 +233,26 @@ def segment_plane(
         # Nearest upsampling: each label pixel covers a downsample x downsample block.
         labels = np.repeat(np.repeat(labels, downsample, axis=0), downsample, axis=1)
     return labels[: plane.shape[0], : plane.shape[1]].astype(np.uint32)
+
+
+def segment(czyx_data: np.ndarray, model, loaded) -> np.ndarray:
+    """Segment the model's channel of a Z=1 CZYX image; returns (1, Y, X) labels."""
+    # One channel, one Z=1 plane: micro-sam segments the (Y, X) plane.
+    predictor, segmenter = loaded
+    plane = czyx_data[model.channel_indices[0], 0]
+    labels = segment_plane(plane, predictor, segmenter, model.downsample, **model.eval_args)
+    return labels[np.newaxis]
+
+
+def check_plane(model, y_size: int, x_size: int) -> None:
+    """Refuse a ``downsample`` that leaves fewer than 2 pixels along Y or X.
+
+    micro-sam squeezes a singleton axis and then cannot read the plane as 2D.
+    """
+    small = (-(-y_size // model.downsample), -(-x_size // model.downsample))
+    if min(small) < 2:
+        raise ValueError(
+            f"Model {model.name}: downsample {model.downsample} turns the "
+            f"{y_size} x {x_size} plane into {small[0]} x {small[1]} pixels; micro-sam "
+            "needs at least 2 along each axis. Lower downsample."
+        )

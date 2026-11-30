@@ -6,10 +6,10 @@ import types
 import pytest
 import torch
 
-import biahub.utils.cellpose as cellpose_utils
+import biahub.segmentation.methods.cellpose as cellpose_utils
 
-from biahub.utils.cellpose import (
-    cellpose_device,
+from biahub.segmentation.devices import cellpose_device
+from biahub.segmentation.methods.cellpose import (
     check_cellpose_model_name,
     load_cellpose_model,
     stage_cellpose_weights,
