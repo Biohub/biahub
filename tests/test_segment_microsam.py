@@ -14,7 +14,7 @@ def _settings(**model):
     from biahub.settings import SegmentationSettings
 
     base = {"backend": "microsam", "pretrained_model": "hvit_b_cells", "channels": ["nuc"]}
-    return SegmentationSettings(models={"nucleus": {**base, **model}})
+    return SegmentationSettings(models={"nuclei": {**base, **model}})
 
 
 def _segment(czyx, channels, **model):
@@ -34,7 +34,7 @@ def _segment(czyx, channels, **model):
 
 
 def test_microsam_model_defaults():
-    m = _settings().models["nucleus"]
+    m = _settings().models["nuclei"]
     assert m.backend == "microsam"
     assert m.engine == "ais"  # micro-sam's own default
     assert m.downsample == 1
@@ -63,7 +63,7 @@ def test_cellpose_provenance_does_not_record_the_backend(fake_cellpose):
 
 
 def test_microsam_provenance_records_the_backend():
-    assert _settings().model_dump(mode="json")["models"]["nucleus"]["backend"] == "microsam"
+    assert _settings().model_dump(mode="json")["models"]["nuclei"]["backend"] == "microsam"
 
 
 def test_microsam_takes_one_channel():

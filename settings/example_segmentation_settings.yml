@@ -34,7 +34,7 @@ models:
       cellprob_threshold: 0.0
       do_3D: false
       min_size: 8000
-  nucleus_microsam:
+  nuclei_microsam:
     backend: microsam           # micro-sam 2 (SAM2); 2D (Z=1) plates, one channel
     pretrained_model: hvit_b_cells  # hvit_{t,s,b,l}_cells, a SAM2 backbone (engine amg only), or a checkpoint path
     channels: ['nuc']
