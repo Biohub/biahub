@@ -26,7 +26,7 @@ models:
       - function: skimage.exposure.equalize_adapthist
         kwargs: {"clip_limit": 0.01, "kernel_size": [5, 32, 32]}
         channel: 'mem'
-  nucleus:
+  nuclei:
     pretrained_model: cpsam_v2
     channels: ['nuc']
     eval_args:
