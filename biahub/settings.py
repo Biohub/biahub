@@ -454,9 +454,16 @@ class QCBeadsRegistrationSettings(MyBaseModel):
 
 # The metrics a score (and a method's tuning) can name.
 ScoreMetric = Literal[
-    "overlap", "residual", "mutual_information", "correlation", "gradient_correlation"
+    "overlap",
+    "residual",
+    "mutual_information",
+    "correlation",
+    "gradient_correlation",
+    "mask_exclusion",
 ]
-IntensityMetric = Literal["mutual_information", "correlation", "gradient_correlation"]
+IntensityMetric = Literal[
+    "mutual_information", "correlation", "gradient_correlation", "mask_exclusion"
+]
 
 # The legacy pipeline's names for the two detections; its configs are converted, a new
 # config with them is refused.

@@ -9,6 +9,7 @@ from biahub.registration.metrics import (
     bead_alignment_metrics,
     correlation_score,
     gradient_correlation,
+    mask_exclusion,
     normalized_mutual_information,
     residual_score,
     residual_shift,
@@ -298,3 +299,32 @@ def test_a_bead_at_the_radius_pairs_in_the_overlap_and_the_residuals_alike(monke
     vol = np.zeros((4, 4, 4))
     m = bead_alignment_metrics(Transform.identity(3), vol, vol, settings)
     assert m.overlap == 1.0 and m.n_matched == 3 and m.median_residual == pytest.approx(6.0)
+
+
+def _cells_and_membranes(shape=(24, 64, 64), spacing=12, width=2):
+    """Complementary channels: a membrane lattice and the cell bodies inside it."""
+    z, y, x = np.indices(shape)
+    membrane = ((y % spacing) < width) | ((x % spacing) < width)
+    bodies = ~membrane & ((y % spacing) > width + 1) & ((x % spacing) > width + 1)
+    blur = lambda v: gaussian_filter(v.astype(np.float32), 1.0)  # noqa: E731
+    return blur(bodies) * 100, blur(membrane) * 100
+
+
+def test_mask_exclusion_prefers_the_alignment_where_complementary_channels_do_not_overlap():
+    # mantis v2 neuromasts: GFP cell bodies (reference) and mCherry membranes (moving),
+    # acquired as separate stacks; a twitch in between pushes the membranes into the cells
+    bodies, membranes = _cells_and_membranes()
+    moved = ndi_shift(membranes, shift=(0, 5, 4), order=1, mode="nearest")
+    truth = Transform.from_translation([0.0, -5.0, -4.0])
+    identity = Transform.identity(3)
+    aligned, shifted = (
+        mask_exclusion(truth, moved, bodies),
+        mask_exclusion(identity, moved, bodies),
+    )
+    assert 0.0 <= shifted < aligned <= 1.0
+    assert aligned - shifted > 0.2  # aligned, the masks barely touch; shifted, they overlap
+
+
+def test_mask_exclusion_is_nan_on_a_flat_volume():
+    bodies, _ = _cells_and_membranes()
+    assert np.isnan(mask_exclusion(Transform.identity(3), np.zeros_like(bodies), bodies))

@@ -7,7 +7,9 @@ evaluation analyses with the residuals; both call them from here.
   the bead metrics (`score_transform`, the overlap; `residual_score`) need beads in both
   channels; the intensity metrics (`correlation_score`, `normalized_mutual_information`
   -- the cross-modal similarity ANTs' Mattes metric approximates -- and
-  `gradient_correlation`) work on any pair. These warp `mov` with the forward
+  `gradient_correlation`) work on any pair showing the same structures, and
+  `mask_exclusion` on a pair showing complementary ones (membranes and the cell bodies
+  between them). These warp `mov` with the forward
   transform (`Transform.apply`); NaN is no data.
 - Residuals, in reference voxels or µm: `bead_alignment_metrics`, `point_residuals` (maps
   points, no warp), `tile_residuals` and `z_residuals` (on `prepare_pair`), and
@@ -424,11 +426,46 @@ def correlation_score(
     return float((a * b).sum() / denominator)
 
 
+def mask_exclusion(
+    transform: Transform, mov: ArrayLike, ref: ArrayLike, prepare=None
+) -> float:
+    """Return 1 - Dice of the two volumes' Otsu masks over their overlap, in [0, 1].
+
+    For two channels that mark complementary structures -- membranes and the cell bodies
+    or nuclei between them -- aligned channels barely overlap: a misalignment pushes one
+    channel's structures into the other's, the masks overlap more and the score drops.
+    The intensity metrics above assume both channels show the same structures; on a
+    complementary pair they can prefer a wrong transform (on mantis v2 neuromast
+    timelapses, GFP cell bodies against mCherry membranes, ANTs scored by mutual
+    information squeezed z by ~30%). Not for channels showing the same structures.
+    Each mask is thresholded over the overlap, so crop to the sample (`mask_box`) when
+    background dominates the field. nan when the volumes do not overlap or either is flat.
+    """
+    warped, ref, mask = _overlap_pair(transform, mov, ref)
+    if mask.sum() < 2:
+        return float("nan")
+    if prepare is not None:
+        warped, ref = prepare(warped, ref, mask)
+    mask = away_from_padding(mask, _footprint(prepare))
+    if mask.sum() < 2:
+        return float("nan")
+    a, b = warped[mask], ref[mask]
+    if a.max() <= a.min() or b.max() <= b.min():
+        return float("nan")
+    in_a = a > filters.threshold_otsu(a)
+    in_b = b > filters.threshold_otsu(b)
+    total = int(in_a.sum()) + int(in_b.sum())
+    if total == 0:
+        return float("nan")
+    return float(1.0 - 2.0 * np.count_nonzero(in_a & in_b) / total)
+
+
 # The intensity metrics a score or report can name; they take the score's `prepare`.
 INTENSITY_METRIC_FNS = {
     "mutual_information": normalized_mutual_information,
     "correlation": correlation_score,
     "gradient_correlation": gradient_correlation,
+    "mask_exclusion": mask_exclusion,
 }
 
 
@@ -438,8 +475,8 @@ def metric_fn(
     """Return the metric a config names as a score function (transform, mov, ref) -> float.
 
     "overlap" and "residual" are bead metrics (`bead_settings`: the beads method's
-    detection and matching); "mutual_information", "correlation" and
-    "gradient_correlation" are intensity metrics, run after `prepare` (the score's
+    detection and matching); "mutual_information", "correlation",
+    "gradient_correlation" and "mask_exclusion" are intensity metrics, run after `prepare` (the score's
     preprocessing) when given.
     """
     if name in ("overlap", "residual"):
