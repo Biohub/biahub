@@ -43,8 +43,13 @@ image blocks are for intensity methods unless there is a reason.
 Every decision -- accept or flag, repair, the competitions -- uses one score per transform.
 
 - `score.metric`: `overlap` / `residual` (beads), `correlation`, `mutual_information`,
-  `gradient_correlation`; unset = the method's default (beads `overlap`, manual
-  `gradient_correlation`, every other method `correlation`).
+  `gradient_correlation`, `mask_exclusion`; unset = the method's default (beads `overlap`, manual
+  `gradient_correlation`, every other method `correlation`). `mask_exclusion` (1 - Dice of the
+  two channels' Otsu masks) is for channels marking complementary structures, e.g. membranes
+  and the cell bodies or nuclei between them: aligned, they barely overlap. The other intensity
+  metrics assume both channels show the same structures and can prefer a wrong transform on
+  such a pair (mantis v2 neuromasts, GFP cell bodies vs mCherry membranes: ANTs on mutual
+  information squeezed z by ~30%). Crop to the sample (`mask_box`) when background dominates.
 - `score.preprocess`: image blocks applied to the warped moving volume and the reference
   just before comparing (after the overlap is found on the raw volumes), e.g. `sobel` to
   compare edges. Intensity metrics only. The method's own `preprocess` never changes the

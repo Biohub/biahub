@@ -80,6 +80,11 @@ COMMANDS = [
         "help": "Replace chosen timepoints of a transforms file with another run's",
     },
     {
+        "name": "compose-transforms",
+        "import_path": "biahub.compose_transforms.compose_transforms_cli",
+        "help": "Compose two transform series that share a target (channel A onto channel B)",
+    },
+    {
         "name": "convert-settings",
         "import_path": "biahub.registration.legacy.convert_settings.convert_settings_cli",
         "help": "Convert a retired registration/stabilization config to the unified one",

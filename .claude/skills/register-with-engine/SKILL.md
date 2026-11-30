@@ -68,6 +68,7 @@ cover, and say in the wrap-up which one you wrote and why (it is a gap to report
 | choose a pipeline for new data | step 4b: `write_benchmark_config`, `nextflow/registration_benchmark_wf.nf`, `select_pipeline` |
 | one transform for a plate, or one per position | `biahub.estimate_transform.transform_spread`; `pool:` in the config |
 | replace some timepoints with another run's | `biahub substitute-transforms` |
+| turn two channels' stabilizations into one channel onto the other (single-timepoint channel offsets) | `biahub compose-transforms` |
 | the geometry the stores imply (mantis turn, voxel sizes) | the `shapes` method (`templates/estimate-transform-shapes.yml`) |
 
 ## 0. Load context
@@ -134,7 +135,7 @@ or after the user agrees, when the family's pipeline failed.
 |---|---|---|
 | mantis v1 (tlg2_mantis, A549 organelle_dynamics) | a beads well | `templates/estimate-transform-bead_matching.yml` on the beads well, every timepoint, onto Phase3D; applied to the sample wells |
 | mantis v1 | no beads well | `templates/pipelines/mantis_shapes_ants_vs.yml`: shapes (the light-sheet turn), then ANTs similarity, a membrane fluorescence channel onto the virtual-stained `membrane_prediction` -- never Phase3D itself (it fails on cells) |
-| mantis v2 (`0-flatfield` ... `4-assemble`) | any | **no registration**: the arms are aligned on acquisition (BF and fluorescence in one deskewed store); only stabilization applies. Asked to register, say so and stop |
+| mantis v2 (`0-flatfield` ... `4-assemble`) | any | **no registration**: the arms are aligned on acquisition (BF and fluorescence in one deskewed store); only stabilization applies. Asked to register, say so and stop. One exception, per timepoint: see "mantis v2: channels offset at single timepoints" below |
 | DragonFly (organelle_box) | a beads store | `templates/estimate-transform-bead_matching.yml` on the beads FOV (its phase reconstructed first), yx and z from the beads; one transform for every `*-Prime_*` channel (one camera) |
 | DragonFly | no beads | `templates/pipelines/local_pcc_ants.yml`, DAPI onto the virtual-stained `nuclei_prediction`, on one FOV with many nuclei; checked with `--landmarks nuclei` on 2-3 held-out FOVs; one transform for every `*-Prime_*` channel |
 
@@ -145,6 +146,32 @@ the visual check: stop. Tell the user what failed and how (numbers, figures), an
 whether to search for another pipeline (step 4b). Either way, draft a GitHub issue on
 biahub (`gh issue create` only after the user approves the text): dataset, family, the
 pipeline and config, what failed, the evaluation, and what was tried next.
+
+### mantis v2: channels offset at single timepoints
+
+Each channel is acquired as its own z-stack (~5 s apart on mantis v2), so a sample that
+moves between stacks -- a zebrafish twitch -- leaves one channel offset from the other at
+that timepoint only; stabilization moves every channel together and cannot see it. Found
+on mantis v2 neuromast timelapses (cldnb GFP cell bodies, mCherry membranes): 1-3% of
+frames, each one over-split by segmentation and a likely red flag in tracking.
+
+- **Measure first**: score the two channels against each other per timepoint with
+  `mask_exclusion` (complementary markers barely overlap when aligned), cropped to the
+  sample; a frame whose score drops below its neighbours' is offset.
+- **Do not register the two channels directly** when they mark different structures
+  (`frame: cross` between them): mutual information and correlation assume shared
+  structures, and ANTs found wrong transforms (z squeezed ~30%, normal frames damaged).
+- **Register each channel onto its own neighbours, then compose**: for each channel, the
+  frames to fix in `time_indices` (increasing, without repeats), `reference.frame:
+  neighbours` with `window: 1`, `method: ants` (`transform.type: euclidean` for the
+  reference channel; `affine` or `euclidean` for the offset one -- a move during the stack
+  is not a pure translation), then `biahub compose-transforms -c <offset channel> -r
+  <reference channel> -o <channel>.yml` and `apply-transform` of that file to the offset
+  channel. Keep a correction only where it raises `mask_exclusion` back toward the
+  neighbours'; about a quarter of offset frames are not recoverable by one transform (the
+  move happened during the stack) -- leave those to temporal label repair and flag them.
+- Neighbours must be clean: a frame next to another offset frame has a contaminated
+  reference.
 
 ## 4. Build the config
 
