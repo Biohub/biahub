@@ -9,9 +9,9 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# Attempts for each node-local cellpose weight copy. ESTALE on the NFS home export
-# is transient and is the very thing staging exists to avoid, so retry the copy
-# before giving up and reading the weights over NFS. See stage_cellpose_weights.
+# Attempts for each node-local weight copy. ESTALE on the NFS home export is transient
+# and is the very thing staging exists to avoid, so retry the copy before giving up and
+# reading the weights over NFS. Used by every backend's stage hook.
 _STAGE_ATTEMPTS = 3
 
 

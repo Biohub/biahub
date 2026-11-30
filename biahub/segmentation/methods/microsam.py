@@ -8,6 +8,10 @@ Weights are downloaded by micro-sam (pooch) to its cache, ``$MICROSAM_CACHEDIR``
 worker copies them to node-local scratch and points micro-sam's cache there
 (:func:`stage_microsam_weights`), so the jobs do not all read the weights over NFS and
 the temporary embeddings micro-sam writes for tiled images stay on the node.
+
+:func:`segment` runs a loaded model on the Z=1 plane of one CZYX image and :func:`check_plane`
+refuses a ``downsample`` too large for the plane (the backend's ``segment`` and
+``check_plane`` hooks).
 """
 
 import getpass

@@ -25,7 +25,7 @@ def plate_2d(create_custom_plate, tmp_path):
 @pytest.fixture
 def cpu_device(monkeypatch):
     """Workers ask for the GPU; run the (fake) model on the CPU instead."""
-    monkeypatch.setattr("biahub.segment.cellpose_device", lambda gpu: torch.device("cpu"))
+    monkeypatch.setattr("biahub.segment.segmentation_device", lambda gpu: torch.device("cpu"))
 
 
 @pytest.fixture

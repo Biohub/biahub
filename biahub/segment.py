@@ -22,7 +22,7 @@ from biahub.cli.parsing import (
     sbatch_to_submitit,
 )
 from biahub.segmentation.backends import BACKENDS
-from biahub.segmentation.devices import cellpose_device
+from biahub.segmentation.devices import segmentation_device
 from biahub.segmentation.methods.cellpose import stage_cellpose_weights
 from biahub.settings import SegmentationSettings
 from biahub.utils.cluster import (
@@ -155,7 +155,7 @@ def check_plane_size(models: list[ResolvedModel], y_size: int, x_size: int) -> N
 
 def _warm_model(model) -> None:
     """Fetch a configured model's weights into its shared cache (head node, --init)."""
-    BACKENDS[model.backend].warm(model.pretrained_model)
+    BACKENDS[model.backend].warm(model)
 
 
 def _segment_czyx(
@@ -168,14 +168,14 @@ def _segment_czyx(
     Returns an array of shape (n_models, Z, Y, X); Z is 1 for 2D models.
     """
     # Every job this step submits asks SLURM for a GPU, so an unusable one is a
-    # broken allocation, not a reason to fall back to a ~130x slower CPU run.
-    device = cellpose_device(gpu)
+    # broken allocation, not a reason to fall back to a far slower CPU run.
+    device = segmentation_device(gpu)
     # Stage each backend's weights on node-local scratch before it is first imported
     # (no-op after the first timepoint).
     for name, backend in BACKENDS.items():
-        pretrained_models = [m.pretrained_model for m in models if m.backend == name]
-        if pretrained_models:
-            backend.stage(pretrained_models)
+        backend_models = [m for m in models if m.backend == name]
+        if backend_models:
+            backend.stage(backend_models)
 
     czyx_segmentation = []
     for model in models:
@@ -397,7 +397,7 @@ def segment(
         "slurm_cpus_per_task": num_cpus,
         "slurm_array_parallelism": 100,  # process up to 100 positions at a time
         "slurm_time": time_minutes,
-        # cellpose runs on the GPU; the non-preemptible `gpu` partition keeps long
+        # the models run on the GPU; the non-preemptible `gpu` partition keeps long
         # per-position jobs from being evicted. Override via --sbatch-filepath.
         "slurm_partition": "gpu",
         "slurm_gpus_per_node": 1,

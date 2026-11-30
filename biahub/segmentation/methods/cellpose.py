@@ -1,6 +1,6 @@
-"""Helpers for running cellpose on the cluster.
+"""The cellpose 4 backend of ``biahub segment``, and the problems it works around.
 
-Two problems this module exists to solve, both observed in one overnight run:
+Two problems, both observed in one overnight run:
 
 * cellpose resolves its own device in ``cellpose.core.assign_device``, which probes
   CUDA inside a bare ``except: pass`` and quietly returns the CPU whenever the probe
@@ -9,8 +9,9 @@ Two problems this module exists to solve, both observed in one overnight run:
   is an NFS export on Bruno. A per-position fan-out reads that one file from dozens
   of nodes at once.
 
-``cellpose_device`` addresses the first, ``warm_cellpose_weights`` (once, on the
-head node) and ``stage_cellpose_weights`` (per worker) the second.
+The first is solved for every backend by :func:`biahub.segmentation.devices.segmentation_device`,
+the second by ``warm_cellpose_weights`` (once, on the head node) and
+``stage_cellpose_weights`` (per worker; the copy itself is :mod:`biahub.segmentation.staging`).
 
 A third: cellpose 4 ignores ``model_type`` and falls back to ``cpsam_v2`` with only a
 log warning when ``pretrained_model`` names a model it does not know.
@@ -21,8 +22,7 @@ A fourth: the cpdino models need the ``dinov3`` package, which only biahub's opt
 only logs "Could not import CPDINO" and fails when the model is built.
 ``check_cellpose_model_name`` stops at ``--init`` with the install command instead.
 
-``cellpose_device`` now lives in :mod:`biahub.segmentation.devices` and the weight copy in
-:mod:`biahub.segmentation.staging`; they are shared with the other backends.
+:func:`segment` runs a loaded model on one CZYX image (the backend's ``segment`` hook).
 """
 
 import getpass

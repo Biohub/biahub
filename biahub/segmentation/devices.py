@@ -1,14 +1,15 @@
-"""The torch device a segmentation job runs on (used by every backend)."""
+"""The torch device a segmentation job runs on, for every backend."""
 
 import os
 
 import torch
 
 
-def cellpose_device(gpu: bool) -> torch.device:
-    """Resolve the torch device for cellpose, refusing a silent CPU fallback.
+def segmentation_device(gpu: bool) -> torch.device:
+    """Resolve the torch device for segmentation, refusing a silent CPU fallback.
 
-    Left to itself, cellpose picks its device in ``cellpose.core.assign_device``,
+    The backends then run on this device instead of choosing their own. Left to itself,
+    cellpose (for example) picks its device in ``cellpose.core.assign_device``,
     which probes CUDA inside a bare ``except: pass`` and quietly returns the CPU
     whenever the probe fails — a transient CUDA init error on a busy node included.
     Nothing in the logs distinguishes the two devices, and on an A6000 against a
@@ -43,8 +44,7 @@ def cellpose_device(gpu: bool) -> torch.device:
         raise RuntimeError(
             "GPU segmentation was requested but CUDA is unusable on this host "
             f"(CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES')!r}): {exc}. "
-            "Refusing to fall back to the CPU, which is ~130x slower for cellpose. "
-            "Ask for the CPU explicitly to segment on it deliberately "
-            "(tracking: cellpose_config.gpu: false)."
+            "Refusing to fall back to the CPU, which is far slower (~130x for cellpose). "
+            "Rerun on a node with a working GPU."
         ) from exc
     return device
