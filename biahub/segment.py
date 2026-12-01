@@ -21,14 +21,10 @@ from biahub.cli.parsing import (
     sbatch_filepath,
     sbatch_to_submitit,
 )
+from biahub.segmentation.backends import BACKENDS
+from biahub.segmentation.devices import segmentation_device
+from biahub.segmentation.methods.cellpose import stage_cellpose_weights
 from biahub.settings import SegmentationSettings
-from biahub.utils.cellpose import (
-    cellpose_device,
-    check_cellpose_model_name,
-    load_cellpose_model,
-    stage_cellpose_weights,
-    warm_cellpose_weights,
-)
 from biahub.utils.cluster import (
     apply_sbatch_overrides,
     echo_resources,
@@ -37,13 +33,6 @@ from biahub.utils.cluster import (
     local_executor_parameters,
 )
 from biahub.utils.config import settings_fingerprint, yaml_to_model
-from biahub.utils.microsam import (
-    check_microsam_model,
-    load_microsam_model,
-    segment_plane,
-    stage_microsam_weights,
-    warm_microsam_weights,
-)
 from biahub.utils.ngff import label_layout
 
 if TYPE_CHECKING:
@@ -149,46 +138,24 @@ _MODEL_CACHE: dict[tuple[str, str, str | None, str], Any] = {}
 def _cached_model(model: ResolvedModel, device: "torch.device") -> Any:
     key = (model.backend, model.pretrained_model, model.engine, str(device))
     if key not in _MODEL_CACHE:
-        if model.backend == "microsam":
-            _MODEL_CACHE[key] = load_microsam_model(
-                model.pretrained_model, model.engine, device
-            )
-        else:
-            _MODEL_CACHE[key] = load_cellpose_model(model.pretrained_model, device)
+        _MODEL_CACHE[key] = BACKENDS[model.backend].load(model, device)
     return _MODEL_CACHE[key]
 
 
 def _check_model(model) -> None:
     """Raise if a configured model cannot run (unknown name, missing extra, bad eval_args)."""
-    if model.backend == "microsam":
-        check_microsam_model(model.pretrained_model, model.engine, model.eval_args)
-    else:
-        check_cellpose_model_name(model.pretrained_model)
+    BACKENDS[model.backend].check(model)
 
 
 def check_plane_size(models: list[ResolvedModel], y_size: int, x_size: int) -> None:
-    """Refuse a micro-sam ``downsample`` that leaves fewer than 2 pixels along Y or X.
-
-    micro-sam squeezes a singleton axis and then cannot read the plane as 2D.
-    """
+    """Refuse a plane a model cannot segment (a micro-sam ``downsample`` too large for it)."""
     for model in models:
-        if model.backend != "microsam":
-            continue
-        small = (-(-y_size // model.downsample), -(-x_size // model.downsample))
-        if min(small) < 2:
-            raise ValueError(
-                f"Model {model.name}: downsample {model.downsample} turns the "
-                f"{y_size} x {x_size} plane into {small[0]} x {small[1]} pixels; micro-sam "
-                "needs at least 2 along each axis. Lower downsample."
-            )
+        BACKENDS[model.backend].check_plane(model, y_size, x_size)
 
 
 def _warm_model(model) -> None:
     """Fetch a configured model's weights into its shared cache (head node, --init)."""
-    if model.backend == "microsam":
-        warm_microsam_weights(model.pretrained_model)
-    else:
-        warm_cellpose_weights(model.pretrained_model)
+    BACKENDS[model.backend].warm(model)
 
 
 def _segment_czyx(
@@ -196,22 +163,19 @@ def _segment_czyx(
     models: list[ResolvedModel],
     gpu: bool = True,
 ) -> np.ndarray:
-    """Segment a CZYX image with each resolved model (cellpose 4 or micro-sam 2).
+    """Segment a CZYX image with each resolved model.
 
     Returns an array of shape (n_models, Z, Y, X); Z is 1 for 2D models.
     """
     # Every job this step submits asks SLURM for a GPU, so an unusable one is a
-    # broken allocation, not a reason to fall back to a ~130x slower CPU run.
-    device = cellpose_device(gpu)
-    if any(m.backend == "cellpose" for m in models):
-        # Stage weights on node-local scratch before cellpose is first imported (no-op
-        # after).
-        stage_cellpose_weights()
-    microsam_models = [m.pretrained_model for m in models if m.backend == "microsam"]
-    if microsam_models:
-        # Same for micro-sam: its weights and temporary embeddings go to node-local
-        # scratch (no-op after the first timepoint).
-        stage_microsam_weights(microsam_models)
+    # broken allocation, not a reason to fall back to a far slower CPU run.
+    device = segmentation_device(gpu)
+    # Stage each backend's weights on node-local scratch before it is first imported
+    # (no-op after the first timepoint).
+    for name, backend in BACKENDS.items():
+        backend_models = [m for m in models if m.backend == name]
+        if backend_models:
+            backend.stage(backend_models)
 
     czyx_segmentation = []
     for model in models:
@@ -221,35 +185,8 @@ def _segment_czyx(
                 f"Processing with {func.__name__} with kwargs {kwargs} to channel {c_idx}"
             )
             czyx_data[c_idx] = func(czyx_data[c_idx], **kwargs)
-
-        if model.backend == "microsam":
-            # One channel, one Z=1 plane: micro-sam segments the (Y, X) plane.
-            predictor, segmenter = _cached_model(model, device)
-            plane = czyx_data[model.channel_indices[0], 0]
-            labels = segment_plane(
-                plane, predictor, segmenter, model.downsample, **model.eval_args
-            )
-            czyx_segmentation.append(labels[np.newaxis])
-            continue
-
-        # Cellpose 4 refuses a z axis for 2D processing, so a 2D model gets the (C, Y, X)
-        # plane of the Z=1 input and a 3D model the (C, Z, Y, X) stack. It also ignores
-        # `channels` and keeps the first 3 channels it is given, so pass only the
-        # configured ones.
-        cellpose_model = _cached_model(model, device)
-        if model.is_3d:
-            image, z_axis = czyx_data[model.channel_indices], 1
-        else:
-            image, z_axis = czyx_data[model.channel_indices, 0], None
-        segmentation, _, _ = cellpose_model.eval(
-            image, channel_axis=0, z_axis=z_axis, **model.eval_args
-        )
-        # Cellpose squeezes singleton axes; restore the (Z, Y, X) shape the output
-        # plate expects (Z is 1 for a 2D model).
-        segmentation = np.reshape(
-            segmentation, image.shape[1:] if model.is_3d else (1, *image.shape[-2:])
-        )
-        czyx_segmentation.append(segmentation)
+        loaded = _cached_model(model, device)
+        czyx_segmentation.append(BACKENDS[model.backend].segment(czyx_data, model, loaded))
     return np.stack(czyx_segmentation, axis=0)
 
 
@@ -460,7 +397,7 @@ def segment(
         "slurm_cpus_per_task": num_cpus,
         "slurm_array_parallelism": 100,  # process up to 100 positions at a time
         "slurm_time": time_minutes,
-        # cellpose runs on the GPU; the non-preemptible `gpu` partition keeps long
+        # the models run on the GPU; the non-preemptible `gpu` partition keeps long
         # per-position jobs from being evicted. Override via --sbatch-filepath.
         "slurm_partition": "gpu",
         "slurm_gpus_per_node": 1,

@@ -6,36 +6,14 @@ import types
 import pytest
 import torch
 
-import biahub.utils.cellpose as cellpose_utils
+import biahub.segmentation.methods.cellpose as cellpose_method
 
-from biahub.utils.cellpose import (
-    cellpose_device,
+from biahub.segmentation.methods.cellpose import (
     check_cellpose_model_name,
     load_cellpose_model,
     stage_cellpose_weights,
     warm_cellpose_weights,
 )
-
-
-def test_cellpose_device_cpu_when_not_requested():
-    assert cellpose_device(gpu=False) == torch.device("cpu")
-
-
-def test_cellpose_device_raises_instead_of_falling_back(monkeypatch):
-    """An unusable GPU must fail loudly, not silently segment on the CPU."""
-
-    def unavailable(*args, **kwargs):
-        raise RuntimeError("CUDA error: all CUDA-capable devices are busy or unavailable")
-
-    monkeypatch.setattr(torch, "zeros", unavailable)
-    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "3")
-
-    with pytest.raises(RuntimeError, match="Refusing to fall back to the CPU") as excinfo:
-        cellpose_device(gpu=True)
-
-    # The message has to carry enough to debug the node it happened on.
-    assert "CUDA_VISIBLE_DEVICES='3'" in str(excinfo.value)
-    assert "busy or unavailable" in str(excinfo.value)
 
 
 @pytest.fixture()
@@ -180,7 +158,7 @@ def test_load_cellpose_model_passes_the_requested_model(monkeypatch):
     _fake_cellpose(monkeypatch, FakeModel)
     sys.modules["cellpose.models"].MODEL_NAMES = ["cpsam_v2", "cpdino"]
     sys.modules["cellpose.models"].get_user_models = lambda: []
-    monkeypatch.setattr(cellpose_utils, "_dinov3_installed", lambda: True)
+    monkeypatch.setattr(cellpose_method, "_dinov3_installed", lambda: True)
 
     load_cellpose_model("cpdino", torch.device("cpu"))
     assert built == {"pretrained_model": "cpdino", "gpu": False}
@@ -196,7 +174,7 @@ def _known_models(monkeypatch):
 def test_cpdino_without_dinov3_says_how_to_install(monkeypatch, name):
     """cellpose only warns 'Could not import CPDINO' and fails later; stop at init instead."""
     _known_models(monkeypatch)
-    monkeypatch.setattr(cellpose_utils, "_dinov3_installed", lambda: False)
+    monkeypatch.setattr(cellpose_method, "_dinov3_installed", lambda: False)
 
     with pytest.raises(ValueError, match="dinov3") as excinfo:
         check_cellpose_model_name(name)
@@ -228,13 +206,13 @@ def test_cpdino_extra_is_opt_in_and_pinned():
 
 def test_cpdino_with_dinov3_passes(monkeypatch):
     _known_models(monkeypatch)
-    monkeypatch.setattr(cellpose_utils, "_dinov3_installed", lambda: True)
+    monkeypatch.setattr(cellpose_method, "_dinov3_installed", lambda: True)
 
     check_cellpose_model_name("cpdino")
 
 
 def test_cpsam_does_not_need_dinov3(monkeypatch):
     _known_models(monkeypatch)
-    monkeypatch.setattr(cellpose_utils, "_dinov3_installed", lambda: False)
+    monkeypatch.setattr(cellpose_method, "_dinov3_installed", lambda: False)
 
     check_cellpose_model_name("cpsam_v2")
