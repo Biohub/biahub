@@ -170,6 +170,14 @@ def slurm_logs(step_name) {
 // contention. `check_environment()` below turns a missing activation into one
 // clear launch-time error instead of N task failures.
 //
+// `imaging-qc` is the exception to "everything comes from `uv sync`": it is not
+// a biahub dependency (see nextflow/imaging-qc.pin), so it runs from its own
+// environment, which nextflow/install_imaging_qc.sh builds and puts on PATH:
+//
+//     export PATH="$(<BIAHUB>/nextflow/install_imaging_qc.sh):${PATH}"
+//
+// and check_environment() also requires its version to match the pin.
+//
 // Callers pass the tools they actually invoke, so a pipeline that never runs QC
 // is not held to an `imaging-qc` it would never call.
 def check_environment(tools) {
@@ -177,7 +185,7 @@ def check_environment(tools) {
     // one names the single thing to install rather than the whole extras matrix.
     def provided_by = [
         'viscy'     : "`viscy` comes from biahub's `stain` extra, which the default `uv sync` installs via the dev dependency group.",
-        'imaging-qc': "`imaging-qc` comes from biahub's `qc` extra, which is NOT in `all` — sync it explicitly with `uv sync --extra qc`.",
+        'imaging-qc': "`imaging-qc` is not part of biahub's environment. Install the pinned version and put it on PATH with:\n    export PATH=\"\$(${projectDir}/install_imaging_qc.sh):\${PATH}\"",
     ]
     tools.each { tool ->
         def proc = ['bash', '-c', "command -v ${tool}"].execute()
@@ -193,6 +201,77 @@ def check_environment(tools) {
                 """.stripIndent()
         }
     }
+    if ('imaging-qc' in tools) {
+        check_imaging_qc_version()
+    }
+}
+
+
+// The imaging-qc release pinned in nextflow/imaging-qc.pin, as a map of its
+// KEY=VALUE lines (IMAGING_QC_REPO, IMAGING_QC_VERSION, IMAGING_QC_REV).
+// `projectDir` is nextflow/ for every pipeline in this repo, which is where the
+// pin lives.
+def imaging_qc_pin() {
+    def pin_file = file("${projectDir}/imaging-qc.pin")
+    if (!pin_file.exists()) {
+        error "imaging-qc pin not found at ${pin_file}"
+    }
+    def pin = [:]
+    pin_file.readLines().each { line ->
+        def l = line.trim()
+        if (l && !l.startsWith('#') && l.contains('=')) {
+            def (k, v) = l.split('=', 2) as List
+            pin[k.trim()] = v.trim()
+        }
+    }
+    ['IMAGING_QC_REPO', 'IMAGING_QC_VERSION', 'IMAGING_QC_REV'].each { k ->
+        if (!pin[k]) {
+            error "${pin_file} does not set ${k}"
+        }
+    }
+    return pin
+}
+
+
+// Refuse to launch QC against an imaging-qc other than the pinned one. QC
+// configs, the plan.json schema qc.nf parses, and the report-spec manifest are
+// all imaging-qc interfaces that move between releases, so a wrong version
+// fails mid-run, per task, rather than here, once.
+//
+// Reads the version from the interpreter beside the real `imaging-qc` script
+// (any venv, uv tool or pipx install has `python` next to its entry points), so
+// it checks whatever install is on PATH, not only install_imaging_qc.sh's.
+def check_imaging_qc_version() {
+    def pin = imaging_qc_pin()
+    def want = pin.IMAGING_QC_VERSION
+    def probe = '''
+        set -e
+        exe="$(command -v imaging-qc)"
+        dir="$(dirname "$(realpath "$exe")")"
+        "$dir/python" -c 'import importlib.metadata as m; print(m.version("imaging_qc_pipeline"))'
+    '''
+    def proc = ['bash', '-c', probe].execute()
+    def out = new StringBuilder()
+    def err = new StringBuilder()
+    proc.consumeProcessOutput(out, err)
+    proc.waitFor()
+    def got = out.toString().trim()
+    if (proc.exitValue() != 0 || !got) {
+        error """
+            Could not read the version of the `imaging-qc` on PATH (${err.toString().trim() ?: 'no output'}).
+            Install the pinned one and put it on PATH with:
+                export PATH="\$(${projectDir}/install_imaging_qc.sh):\${PATH}"
+            """.stripIndent()
+    }
+    if (got != want) {
+        error """
+            The `imaging-qc` on PATH is ${got}, but nextflow/imaging-qc.pin pins ${want} (${pin.IMAGING_QC_REV.take(12)}).
+            Install the pinned one and put it on PATH with:
+                export PATH="\$(${projectDir}/install_imaging_qc.sh):\${PATH}"
+            or, to move to ${got} deliberately, update nextflow/imaging-qc.pin.
+            """.stripIndent()
+    }
+    log.info "imaging-qc: ${got} (pinned ${pin.IMAGING_QC_REV.take(12)})"
 }
 
 

@@ -45,10 +45,13 @@ for it (see `references/monitoring.md` for the compute-node exception).
 ### 1a-bis. GitHub access for the QC dependency — walk the user through it
 
 QC runs the external `imaging-qc` CLI, which comes from
-`czbiohub-sf/imaging-qc-pipeline`, a **private** org repo. `uv sync --extra qc`
-clones it over HTTPS, so the user needs a GitHub credential — but **not an SSH
-key**. Check before scaffolding, because the failure otherwise arrives as a raw
-git error in the middle of an install:
+`czbiohub-sf/imaging-qc-pipeline`, a **private** org repo. It is **not** a biahub
+dependency: the release QC runs is pinned in `<BIAHUB>/nextflow/imaging-qc.pin`
+(version and commit), and `<BIAHUB>/nextflow/install_imaging_qc.sh` (which
+`run_mantis_v2.sh` calls) clones that commit over HTTPS and builds it into an
+environment of its own from imaging-qc's own `uv.lock`. So the user needs a
+GitHub credential — but **not an SSH key**. Check before scaffolding, because
+the failure otherwise arrives as a raw git error in the middle of an install:
 
 ```bash
 gh auth status 2>&1 | head -3
@@ -523,11 +526,15 @@ different directory finds no cache and recomputes everything. The work dir is
 pinned to `${params.output}/nextflow/work` regardless.
 
 **The environment is resolved once, before launch, and inherited** — tasks
-call `biahub`/`viscy` bare (ENVIRONMENT CONTRACT in
+call `biahub`/`viscy`/`imaging-qc` bare (ENVIRONMENT CONTRACT in
 `nextflow/modules/common.nf`). `run_mantis_v2.sh` does
-`uv sync --project <BIAHUB> && source <BIAHUB>/.venv/bin/activate` before
-`nextflow run`; `check_environment()` aborts at launch if the tools are
-missing. Before syncing, run the out-of-band-package check in `caveats.md` §11.
+`uv sync --project <BIAHUB> && source <BIAHUB>/.venv/bin/activate`, then puts
+the pinned `imaging-qc` first on PATH with
+`export PATH="$(<BIAHUB>/nextflow/install_imaging_qc.sh):$PATH"`, before
+`nextflow run`; `check_environment()` aborts at launch if a tool is missing or
+if `imaging-qc` is not the version `nextflow/imaging-qc.pin` pins (the
+`.nextflow.log` line `imaging-qc: <version> (pinned <rev>)` confirms it). Before
+syncing, run the out-of-band-package check in `caveats.md` §11.
 
 ## 9. Monitor — unattended, every 30 minutes
 

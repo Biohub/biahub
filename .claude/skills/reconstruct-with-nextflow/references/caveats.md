@@ -196,8 +196,8 @@ output_ome_zarr_version               -> (delete: labels take the projected plat
 `channels:` entry the segment model's channel — SKILL.md §5a checks these
 couplings before launch.
 
-**QC configs reject `upstream_qc_dir`.** The imaging-qc pin (f5ae656) dropped
-the key; a `qc.yaml` copied from an older run that still carries
+**QC configs reject `upstream_qc_dir`.** imaging-qc #235 (in every release
+from the current pin, `nextflow/imaging-qc.pin`) dropped the key; a `qc.yaml` copied from an older run that still carries
 `upstream_qc_dir: null` fails at `plan-stage`. Delete the line.
 
 **`project.yml` — every channel name must be in the assembled plate, and every
@@ -362,6 +362,10 @@ uv sync --all-extras --dry-run 2>&1 | grep -E "^ *- "   # lists what would go
 ```
 
 - **Empty** — sync. The expected state.
+- **`imaging-qc-pipeline` and its dependencies** (`ngff-zarr`, `itkwasm*`,
+  `wasmtime`, `plotly`, …) on a checkout last synced with the old `qc` extra —
+  sync. imaging-qc is no longer part of biahub's environment; it runs from its
+  own, which `nextflow/install_imaging_qc.sh` builds (`run_mantis_v2.sh` calls it).
 - **Unused leaf packages only** (nothing the pipeline imports) — sync, then
   confirm `.venv/bin/{biahub,viscy}` still work.
 - **Anything load-bearing** (GPU/tracking stacks like `cupy-cuda12x`,
@@ -466,4 +470,3 @@ since nothing else recomputes the coarser levels from the new level 0. A plate
 that already carries a pyramid of another depth is refused at init
 (`already has a pyramid of a different depth`); the fix is iohub's
 `delete_pyramid` on each position or matching `--pyramid_levels`.
-

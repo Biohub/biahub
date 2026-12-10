@@ -112,14 +112,10 @@ gui = ["napari[pyqt6]", "PyQt6<6.10", "napari-animation"]
 
 stain = ["cytoland"]
 
-# The external QC pipeline, whose `imaging-qc` CLI nextflow/qc-standalone.nf
-# calls as a bare command. `interactive` brings plotly, which the report step
-# needs unless it runs with --qc_report_static.
-#
-# Deliberately NOT in `all`: imaging-qc-pipeline is a private repo with no PyPI
-# release, so resolving it needs credentials CI's `uv sync --group dev` does not
-# have. Install it explicitly with `uv sync --extra qc`.
-qc = ["imaging_qc_pipeline[interactive]"]
+# No `qc` extra: the external QC pipeline (`imaging-qc`, called by the Nextflow
+# QC steps) is a private repo with no PyPI release, so depending on it here made
+# every `uv lock` need GitHub credentials. It runs from its own environment,
+# pinned in nextflow/imaging-qc.pin and built by nextflow/install_imaging_qc.sh.
 
 all = ["biahub[segment,track,gui,stain]"]
 
@@ -151,25 +147,6 @@ index-strategy = "unsafe-best-match"
 override-dependencies = ["sam2; sys_platform == 'never'"]
 
 [tool.uv.sources]
-# Private repo, no PyPI release. HTTPS rather than ssh so that installing the
-# `qc` extra needs no SSH key: an org member authenticates once with the GitHub
-# CLI, which is already on Bruno, and uv picks the credential up through git.
-#
-#     gh auth login        # browser/device-code flow, SSO-aware
-#     gh auth setup-git    # installs gh as git's credential helper
-#
-# Anyone who prefers ssh keeps working with a local rewrite, so this costs the
-# key-holders nothing:
-#
-#     git config --global url."ssh://git@github.com/".insteadOf "https://github.com/"
-#
-# Pinned at v0.6.0: metric `granularity:` is `split_by:` and gate
-# `granularity: channel` is `per_channel: true`; the old spellings exit 2.
-# v0.6.0 includes #243 (instance_count reads a label image inside the intensity
-# store, `label:`, which counts the labels track writes into the projected plate)
-# and #235, which removed the `upstream_qc_dir` config key.
-imaging_qc_pipeline = { git = "https://github.com/czbiohub-sf/imaging-qc-pipeline", tag = "v0.6.0" }
-
 # Pin ultrack to royerlab/ultrack main at the #289 merge. #288 gives
 # Tracker.to_geff track_id/lineage_id/seg_id node props, related_objects pointing
 # at the label image, axes with units and scale (no z in 2D),

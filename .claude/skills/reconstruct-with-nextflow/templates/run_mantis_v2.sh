@@ -89,24 +89,29 @@ NF_CONFIG="${BIAHUB_PROJECT}/nextflow/nextflow.config"
 # provisioning step — no per-task `uv run`, so tasks never contend on
 # site-packages. mantis-v2.nf calls check_environment() and fails at launch if
 # this activation is missing.
-# QC calls `imaging-qc`, which comes from biahub's `qc` extra. That extra is
-# deliberately NOT in `all` — imaging-qc-pipeline is a private repo with no PyPI
-# release — and `uv sync` PRUNES anything outside the extras it is given. So a
-# bare `uv sync` here uninstalls imaging-qc on every relaunch and
-# check_environment() aborts, unrecoverably, however many times you retry.
-# Both families now run QC, so the extra is always wanted.
-#
-# Falls back to a bare sync when the private repo is unreachable (no SSH access
-# to czbiohub-sf/imaging-qc-pipeline), so a run that passes no QC config still
-# works; one that does will abort at launch with check_environment()'s message.
-if ! uv sync --project "${BIAHUB_PROJECT}" --extra qc; then
-    echo "  WARNING: 'uv sync --extra qc' failed — no access to imaging-qc-pipeline?" >&2
-    echo "  QC steps will abort at launch; other steps are unaffected." >&2
-    uv sync --project "${BIAHUB_PROJECT}"
-fi
+uv sync --project "${BIAHUB_PROJECT}"
 # shellcheck disable=SC1091
 set +u; source "${BIAHUB_PROJECT}/.venv/bin/activate"; set -u
 command -v biahub >/dev/null || { echo "biahub not on PATH after activation" >&2; exit 1; }
+
+# QC calls `imaging-qc`, which is NOT in biahub's environment: it is a private
+# repo with no PyPI release, pinned in nextflow/imaging-qc.pin and installed by
+# install_imaging_qc.sh into an environment of its own (its own uv.lock, at the
+# pinned commit). The script prints a directory holding only an `imaging-qc`
+# link; prepending it after the activation above adds that one command and
+# shadows nothing biahub needs. It reuses an existing install of the pin in
+# under a second, so this is cheap on every relaunch. check_environment() in
+# mantis-v2.nf refuses any version other than the pinned one.
+#
+# Without access to the private repo, QC cannot run, but nothing else needs it:
+# the script fails, we warn, and a run that passes no --qc_config proceeds; one
+# that does aborts at launch with check_environment()'s message.
+if QC_BIN="$("${BIAHUB_PROJECT}/nextflow/install_imaging_qc.sh")"; then
+    export PATH="${QC_BIN}:${PATH}"
+else
+    echo "  WARNING: install_imaging_qc.sh failed (see above) — no access to imaging-qc-pipeline?" >&2
+    echo "  QC steps will abort at launch; other steps are unaffected." >&2
+fi
 
 BIAHUB_BRANCH="$(git -C "${BIAHUB_PROJECT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
 BIAHUB_COMMIT="$(git -C "${BIAHUB_PROJECT}" log -1 --format='%H %cI %s' 2>/dev/null || echo '?')"
@@ -147,6 +152,7 @@ mkdir -p "${OUTPUT_DIR}/nextflow"
     echo "biahub    ${BIAHUB_PROJECT}"
     echo "branch    ${BIAHUB_BRANCH}"
     echo "commit    ${BIAHUB_COMMIT}"
+    echo "imaging-qc $(grep -E '^IMAGING_QC_(VERSION|REV)=' "${BIAHUB_PROJECT}/nextflow/imaging-qc.pin" | cut -d= -f2 | paste -sd' ' -) (pinned; on PATH: ${QC_BIN:-<not installed>})"
     echo "host      $(hostname)"
     echo "slack_id  ${BIAHUB_SLACK_ID:-<unset>}"
     echo "cleanup   ${CLEANUP_INTERMEDIATES} (requested; resolved in .nextflow.log)"
