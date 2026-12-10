@@ -46,8 +46,8 @@ for it (see `references/monitoring.md` for the compute-node exception).
 
 QC runs the external `imaging-qc` CLI, which comes from
 `czbiohub-sf/imaging-qc-pipeline`, a **private** org repo. It is **not** a biahub
-dependency: the release QC runs is pinned in `<BIAHUB>/nextflow/imaging-qc.pin`
-(version and commit), and `<BIAHUB>/nextflow/install_imaging_qc.sh` (which
+dependency: the commit QC runs is pinned in `<BIAHUB>/nextflow/imaging-qc.pin`
+(`IMAGING_QC_REV`, released or not), and `<BIAHUB>/nextflow/install_imaging_qc.sh` (which
 `run_mantis_v2.sh` calls) clones that commit over HTTPS and builds it into an
 environment of its own from imaging-qc's own `uv.lock`. So the user needs a
 GitHub credential — but **not an SSH key**. Check before scaffolding, because
@@ -532,8 +532,8 @@ call `biahub`/`viscy`/`imaging-qc` bare (ENVIRONMENT CONTRACT in
 the pinned `imaging-qc` first on PATH with
 `export PATH="$(<BIAHUB>/nextflow/install_imaging_qc.sh):$PATH"`, before
 `nextflow run`; `check_environment()` aborts at launch if a tool is missing or
-if `imaging-qc` is not the version `nextflow/imaging-qc.pin` pins (the
-`.nextflow.log` line `imaging-qc: <version> (pinned <rev>)` confirms it). Before
+if `imaging-qc` is not the commit `nextflow/imaging-qc.pin` pins (the
+`.nextflow.log` line `imaging-qc: <version> @ <rev12> (pinned)` confirms it). Before
 syncing, run the out-of-band-package check in `caveats.md` §11.
 
 ## 9. Monitor — unattended, every 30 minutes

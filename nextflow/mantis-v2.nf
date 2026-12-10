@@ -221,7 +221,7 @@ workflow {
 
     // Tasks call `biahub`/`viscy`/`imaging-qc` bare, so fail now if the env isn't
     // activated. `imaging-qc` is only required when QC is actually wired in, and
-    // then it must be the release nextflow/imaging-qc.pin pins (installed by
+    // then it must be the commit nextflow/imaging-qc.pin pins (installed by
     // nextflow/install_imaging_qc.sh, outside biahub's environment).
     check_environment(qc_on ? ['biahub', 'viscy', 'imaging-qc'] : ['biahub', 'viscy'])
 

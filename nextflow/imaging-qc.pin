@@ -1,7 +1,7 @@
-# The imaging-qc-pipeline release the Nextflow QC steps run. The ONE place it is
+# The imaging-qc-pipeline commit the Nextflow QC steps run. The ONE place it is
 # pinned: install_imaging_qc.sh builds the environment from it, and
 # check_environment() in modules/common.nf refuses to launch QC against any
-# other version.
+# other commit.
 #
 # imaging-qc is NOT a biahub dependency: it is a private repo with no PyPI
 # release, and keeping it out of pyproject.toml lets biahub's uv.lock resolve
@@ -9,18 +9,23 @@
 # OWN uv.lock at IMAGING_QC_REV, so its dependencies are pinned too and cannot
 # collide with biahub's.
 #
-# To move the pin: set all three to the new release (REV is the commit the tag
-# points at: `git ls-remote <REPO> refs/tags/v<VERSION>^{}`), run
+# A full commit SHA, not a tag or a version. imaging-qc's version is a static
+# string bumped only in release commits, so every commit after v0.7.0 still
+# reports 0.7.0, and a tag can be moved; only the commit identifies the code.
+# Any commit works, released or not. For a release, the commit the tag points at:
+#
+#     git ls-remote <IMAGING_QC_REPO> 'refs/tags/v0.7.0^{}'
+#
+# To move the pin: set IMAGING_QC_REV, update the note below, run
 # install_imaging_qc.sh, and check that QC configs still parse with it.
 #
 # Plain KEY=VALUE lines: sourced by bash and parsed by imaging_qc_pin() in
 # modules/common.nf, so no quoting, no spaces, no shell expansion.
-
-# Pinned at v0.6.0: metric `granularity:` is `split_by:` and gate
-# `granularity: channel` is `per_channel: true`; the old spellings exit 2.
-# v0.6.0 includes #243 (instance_count reads a label image inside the intensity
-# store, `label:`, which counts the labels track writes into the projected plate)
-# and #235, which removed the `upstream_qc_dir` config key.
 IMAGING_QC_REPO=https://github.com/czbiohub-sf/imaging-qc-pipeline
-IMAGING_QC_VERSION=0.6.0
+
+# v0.6.0. Metric `granularity:` is `split_by:` and gate `granularity: channel`
+# is `per_channel: true`; the old spellings exit 2. Includes #243
+# (instance_count reads a label image inside the intensity store, `label:`,
+# which counts the labels track writes into the projected plate) and #235,
+# which removed the `upstream_qc_dir` config key.
 IMAGING_QC_REV=ba470fea3836826dde1bc248878c99292f9aa8b7

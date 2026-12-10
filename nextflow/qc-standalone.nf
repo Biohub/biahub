@@ -6,9 +6,9 @@
 // barriers, and retries.
 //
 // `imaging-qc` is called bare, so put it on PATH before launching. It is not a
-// biahub dependency: install_imaging_qc.sh builds the release that
+// biahub dependency: install_imaging_qc.sh builds the commit that
 // imaging-qc.pin pins, in its own environment, and prints the directory to add
-// (check_environment() refuses any other version):
+// (check_environment() refuses any other commit):
 //
 //   export PATH="$(<BIAHUB>/nextflow/install_imaging_qc.sh):${PATH}"
 //   nextflow run nextflow/qc-standalone.nf -c nextflow/nextflow.config -profile slurm \

@@ -176,7 +176,7 @@ def slurm_logs(step_name) {
 //
 //     export PATH="$(<BIAHUB>/nextflow/install_imaging_qc.sh):${PATH}"
 //
-// and check_environment() also requires its version to match the pin.
+// and check_environment() also requires it to be the pinned commit.
 //
 // Callers pass the tools they actually invoke, so a pipeline that never runs QC
 // is not held to an `imaging-qc` it would never call.
@@ -185,7 +185,7 @@ def check_environment(tools) {
     // one names the single thing to install rather than the whole extras matrix.
     def provided_by = [
         'viscy'     : "`viscy` comes from biahub's `stain` extra, which the default `uv sync` installs via the dev dependency group.",
-        'imaging-qc': "`imaging-qc` is not part of biahub's environment. Install the pinned version and put it on PATH with:\n    export PATH=\"\$(${projectDir}/install_imaging_qc.sh):\${PATH}\"",
+        'imaging-qc': "`imaging-qc` is not part of biahub's environment. Install the pinned commit and put it on PATH with:\n    export PATH=\"\$(${projectDir}/install_imaging_qc.sh):\${PATH}\"",
     ]
     tools.each { tool ->
         def proc = ['bash', '-c', "command -v ${tool}"].execute()
@@ -202,15 +202,14 @@ def check_environment(tools) {
         }
     }
     if ('imaging-qc' in tools) {
-        check_imaging_qc_version()
+        check_imaging_qc_rev()
     }
 }
 
 
-// The imaging-qc release pinned in nextflow/imaging-qc.pin, as a map of its
-// KEY=VALUE lines (IMAGING_QC_REPO, IMAGING_QC_VERSION, IMAGING_QC_REV).
-// `projectDir` is nextflow/ for every pipeline in this repo, which is where the
-// pin lives.
+// The imaging-qc commit pinned in nextflow/imaging-qc.pin, as a map of its
+// KEY=VALUE lines (IMAGING_QC_REPO, IMAGING_QC_REV). `projectDir` is nextflow/
+// for every pipeline in this repo, which is where the pin lives.
 def imaging_qc_pin() {
     def pin_file = file("${projectDir}/imaging-qc.pin")
     if (!pin_file.exists()) {
@@ -224,7 +223,7 @@ def imaging_qc_pin() {
             pin[k.trim()] = v.trim()
         }
     }
-    ['IMAGING_QC_REPO', 'IMAGING_QC_VERSION', 'IMAGING_QC_REV'].each { k ->
+    ['IMAGING_QC_REPO', 'IMAGING_QC_REV'].each { k ->
         if (!pin[k]) {
             error "${pin_file} does not set ${k}"
         }
@@ -233,45 +232,52 @@ def imaging_qc_pin() {
 }
 
 
-// Refuse to launch QC against an imaging-qc other than the pinned one. QC
+// Refuse to launch QC against an imaging-qc other than the pinned commit. QC
 // configs, the plan.json schema qc.nf parses, and the report-spec manifest are
-// all imaging-qc interfaces that move between releases, so a wrong version
-// fails mid-run, per task, rather than here, once.
+// all imaging-qc interfaces that move between commits, so the wrong code fails
+// mid-run, per task, rather than here, once.
 //
-// Reads the version from the interpreter beside the real `imaging-qc` script
-// (any venv, uv tool or pipx install has `python` next to its entry points), so
-// it checks whatever install is on PATH, not only install_imaging_qc.sh's.
-def check_imaging_qc_version() {
+// Compares COMMITS, not versions: imaging-qc's version string is bumped only in
+// release commits, so it cannot tell a release from the commits after it.
+// install_imaging_qc.sh records the commit it built as REV beside the `bin/`
+// it puts on PATH, so the check reads `<dir of imaging-qc on PATH>/../REV`. An
+// `imaging-qc` installed any other way has no REV there and is refused: its
+// commit cannot be verified.
+def check_imaging_qc_rev() {
     def pin = imaging_qc_pin()
-    def want = pin.IMAGING_QC_VERSION
-    def probe = '''
-        set -e
-        exe="$(command -v imaging-qc)"
-        dir="$(dirname "$(realpath "$exe")")"
-        "$dir/python" -c 'import importlib.metadata as m; print(m.version("imaging_qc_pipeline"))'
-    '''
-    def proc = ['bash', '-c', probe].execute()
+    def want = pin.IMAGING_QC_REV
+    def install_cmd = "export PATH=\"\$(${projectDir}/install_imaging_qc.sh):\${PATH}\""
+
+    def proc = ['bash', '-c', 'command -v imaging-qc'].execute()
     def out = new StringBuilder()
-    def err = new StringBuilder()
-    proc.consumeProcessOutput(out, err)
+    proc.consumeProcessOutput(out, new StringBuilder())
     proc.waitFor()
-    def got = out.toString().trim()
-    if (proc.exitValue() != 0 || !got) {
+    // NOT resolved through the link: REV sits beside the bin/ dir holding it.
+    def exe = new File(out.toString().trim())
+    def env_dir = exe.parentFile?.parentFile
+    def rev_file = env_dir ? new File(env_dir, 'REV') : null
+
+    if (!rev_file?.exists()) {
         error """
-            Could not read the version of the `imaging-qc` on PATH (${err.toString().trim() ?: 'no output'}).
-            Install the pinned one and put it on PATH with:
-                export PATH="\$(${projectDir}/install_imaging_qc.sh):\${PATH}"
+            The `imaging-qc` on PATH (${exe}) was not installed by install_imaging_qc.sh,
+            so its commit cannot be checked against nextflow/imaging-qc.pin (${want.take(12)}).
+            Install the pinned commit and put it on PATH with:
+                ${install_cmd}
             """.stripIndent()
     }
+    def got = rev_file.text.trim()
     if (got != want) {
         error """
-            The `imaging-qc` on PATH is ${got}, but nextflow/imaging-qc.pin pins ${want} (${pin.IMAGING_QC_REV.take(12)}).
-            Install the pinned one and put it on PATH with:
-                export PATH="\$(${projectDir}/install_imaging_qc.sh):\${PATH}"
-            or, to move to ${got} deliberately, update nextflow/imaging-qc.pin.
+            The `imaging-qc` on PATH is commit ${got.take(12)} (${env_dir}),
+            but nextflow/imaging-qc.pin pins ${want.take(12)}.
+            Install the pinned commit and put it on PATH with:
+                ${install_cmd}
+            or, to move to ${got.take(12)} deliberately, set IMAGING_QC_REV in nextflow/imaging-qc.pin.
             """.stripIndent()
     }
-    log.info "imaging-qc: ${got} (pinned ${pin.IMAGING_QC_REV.take(12)})"
+    def version_file = new File(env_dir, 'VERSION')
+    def version = version_file.exists() ? version_file.text.trim() : '?'
+    log.info "imaging-qc: ${version} @ ${want.take(12)} (pinned) from ${env_dir}"
 }
 
 

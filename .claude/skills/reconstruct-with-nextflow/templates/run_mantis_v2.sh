@@ -95,13 +95,13 @@ set +u; source "${BIAHUB_PROJECT}/.venv/bin/activate"; set -u
 command -v biahub >/dev/null || { echo "biahub not on PATH after activation" >&2; exit 1; }
 
 # QC calls `imaging-qc`, which is NOT in biahub's environment: it is a private
-# repo with no PyPI release, pinned in nextflow/imaging-qc.pin and installed by
-# install_imaging_qc.sh into an environment of its own (its own uv.lock, at the
-# pinned commit). The script prints a directory holding only an `imaging-qc`
+# repo with no PyPI release, pinned to a commit in nextflow/imaging-qc.pin and
+# installed by install_imaging_qc.sh into an environment of its own (its own
+# uv.lock, at that commit). The script prints a directory holding only an `imaging-qc`
 # link; prepending it after the activation above adds that one command and
 # shadows nothing biahub needs. It reuses an existing install of the pin in
 # under a second, so this is cheap on every relaunch. check_environment() in
-# mantis-v2.nf refuses any version other than the pinned one.
+# mantis-v2.nf refuses any commit other than the pinned one.
 #
 # Without access to the private repo, QC cannot run, but nothing else needs it:
 # the script fails, we warn, and a run that passes no --qc_config proceeds; one
@@ -152,7 +152,7 @@ mkdir -p "${OUTPUT_DIR}/nextflow"
     echo "biahub    ${BIAHUB_PROJECT}"
     echo "branch    ${BIAHUB_BRANCH}"
     echo "commit    ${BIAHUB_COMMIT}"
-    echo "imaging-qc $(grep -E '^IMAGING_QC_(VERSION|REV)=' "${BIAHUB_PROJECT}/nextflow/imaging-qc.pin" | cut -d= -f2 | paste -sd' ' -) (pinned; on PATH: ${QC_BIN:-<not installed>})"
+    echo "imaging-qc $(grep -E '^IMAGING_QC_REV=' "${BIAHUB_PROJECT}/nextflow/imaging-qc.pin" | cut -d= -f2) (pinned; $(cat "${QC_BIN:-/nonexistent}/../VERSION" 2>/dev/null || echo 'NOT INSTALLED'))"
     echo "host      $(hostname)"
     echo "slack_id  ${BIAHUB_SLACK_ID:-<unset>}"
     echo "cleanup   ${CLEANUP_INTERMEDIATES} (requested; resolved in .nextflow.log)"
