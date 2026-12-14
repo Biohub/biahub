@@ -4978,7 +4978,7 @@ wheels = [
 
 [[package]]
 name = "ome-zarr-models"
-version = "1.9.0"
+version = "1.9.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
@@ -4986,9 +4986,9 @@ dependencies = [
     { name = "pydantic-zarr" },
     { name = "zarr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/11/6b/5b9cbac762272be8b5bd40c111378ad5557adeb7a65de4d226f743ca2c7b/ome_zarr_models-1.9.0.tar.gz", hash = "sha256:846aa1968129bc6e96f20befcc325f2168dd032f84f8c77cb12d15be33114a5c", size = 61373, upload-time = "2026-11-09T13:47:47.378Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2d/77/004e04d7d41fa27ec01a92ab303d3f7a66b0bf6a81cbbeae88c54520ee8b/ome_zarr_models-1.9.1.tar.gz", hash = "sha256:e98dab94dbc3eb047e9a820fc70bc397e3465c6aa43bf81e2a586981258d89dd", size = 61448, upload-time = "2026-11-23T09:40:59.783Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/33/2c/2a59c1938c9a6e5a40091e9958a13af87d96f54bb64b256ebfad746e3ab2/ome_zarr_models-1.9.0-py3-none-any.whl", hash = "sha256:9c1bc2eb7a70e8f0be74132c285e1f0cc6d940e4fc3a4e906ce41724c6da76d0", size = 75528, upload-time = "2026-11-09T13:47:45.609Z" },
+    { url = "https://files.pythonhosted.org/packages/63/81/10ccae6e04776d53226108fe8975ea1dd7a58e29c61fa0a317e3a6c7fc61/ome_zarr_models-1.9.1-py3-none-any.whl", hash = "sha256:063fd9b9da6af154340070cf0378afecf2623f232bb0639e6ccd241bc1cf8d2e", size = 75532, upload-time = "2026-11-23T09:40:58.757Z" },
 ]
 
 [[package]]
@@ -6071,18 +6071,16 @@ wheels = [
 
 [[package]]
 name = "pydantic-zarr"
-version = "0.12.0"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "packaging" },
     { name = "pydantic" },
-    { name = "typing-extensions" },
-    { name = "zarr-metadata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/07/f6/6d89d2b6eae13407b853c43cd4771341a832660e1c1ec3d05ad9e5984dcf/pydantic_zarr-0.12.0.tar.gz", hash = "sha256:6c83ffdd790a60fb273242656c7e260a08c789486693457b4dcfb5d4d8d42b0b", size = 422831, upload-time = "2026-11-16T16:07:44.61Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2f/57/aac9e500abe15719b7406d55871fc8787e7d0ebf83de5f98d44471139f70/pydantic_zarr-0.10.0.tar.gz", hash = "sha256:996b5b4225fb05757e7fff831ee7a75c61f54514a4c2493c7b79635bade7b415", size = 80374, upload-time = "2026-04-23T14:23:12.575Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/b8/67ab84a221d843d1a095fd45560310de02279f98741f7d6f516fdb3529b6/pydantic_zarr-0.12.0-py3-none-any.whl", hash = "sha256:2c55abd8e06771f4a9f0c472f9a79f9f58a94eb98ee80118c18b784474c269be", size = 88105, upload-time = "2026-11-16T16:07:42.773Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/05/04af0ca9c5747c95591a549509ebbb0a986155015de59f1e4c984e3af9ab/pydantic_zarr-0.10.0-py3-none-any.whl", hash = "sha256:d15769dab43346b070051fdf6e83509d7f55259dd00c6d12be2400935117e230", size = 52809, upload-time = "2026-04-23T14:23:11.011Z" },
 ]
 
 [[package]]
@@ -9180,19 +9178,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ae/29/6330391bab511e2428c2409fc15f6f32e4def9b2ee5eec4e95b8300304be/zarr-3.4.0.tar.gz", hash = "sha256:b68676576a6fc42683dfcc0daeb3c0e994f71e1680696990bde056bd3acf3542", size = 829693, upload-time = "2026-09-15T20:58:38.216Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2b/6c/7c9cf79cb2122f7c94a36c0456b476515fa01c1343705d5411b3e8c1a1e9/zarr-3.4.0-py3-none-any.whl", hash = "sha256:0a5e6c9b5c4139759e612556c7fb32c8ee4e4877a46b3556244093413eb72395", size = 376931, upload-time = "2026-09-15T20:58:36.565Z" },
-]
-
-[[package]]
-name = "zarr-metadata"
-version = "0.9.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "annotated-types" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/7f/5d/5f1778697e0022d5cf7b215554a96827949a1d065b51913059b83b770ab3/zarr_metadata-0.9.0.tar.gz", hash = "sha256:7c7612ccb0177f2d1abb05cc38cdb89a54f31558edccf78d848a1c68d95415f7", size = 616077, upload-time = "2026-11-16T13:12:44.238Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/35/26/c1eb0a10cbbe9cc7d759ee66261f2461f09e964359dd4d3e6a0c74824bba/zarr_metadata-0.9.0-py3-none-any.whl", hash = "sha256:61714b08a7eacd4bef4e1ccc485e331de2ac5b7afda624094a711e474641338a", size = 339074, upload-time = "2026-11-16T13:12:42.616Z" },
 ]
 
 [[package]]
