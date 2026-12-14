@@ -45,7 +45,7 @@ def plate_2d(create_custom_plate, tmp_path):
 @pytest.fixture
 def cpu_cellpose(monkeypatch):
     """Workers ask for the GPU; run the (fake) model on the CPU instead."""
-    monkeypatch.setattr("biahub.segment.cellpose_device", lambda gpu: torch.device("cpu"))
+    monkeypatch.setattr("biahub.segment.segmentation_device", lambda gpu: torch.device("cpu"))
 
 
 @pytest.fixture(autouse=True)
@@ -327,7 +327,7 @@ def test_segment_gives_local_jobs_a_gpu(
     fake_cellpose, plate_2d, segment_config, tmp_path, monkeypatch, cluster, expected
 ):
     """submitit's local executor only exposes GPUs through gpus_per_node; without it the
-    local subprocess runs with CUDA_VISIBLE_DEVICES='' and cellpose_device refuses."""
+    local subprocess runs with CUDA_VISIBLE_DEVICES='' and segmentation_device refuses."""
     monkeypatch.setattr("biahub.segment.submitit.AutoExecutor", _RecordingExecutor)
     monkeypatch.delenv("CI", raising=False)  # CI forces cluster=debug
     plate_path, _ = plate_2d
