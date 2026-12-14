@@ -6,6 +6,12 @@
 <!-- --8<-- [start:body] -->
 Thanks for your interest in contributing to `biahub`!
 
+Participation in biahub is governed by the
+[Contributor Covenant Code of Conduct](https://github.com/czbiohub-sf/biahub/blob/main/CODE_OF_CONDUCT.md).
+
+Do not report security vulnerabilities in public issues. Follow our
+[security policy](https://github.com/czbiohub-sf/biahub/blob/main/SECURITY.md) to report them privately.
+
 ## Getting started
 
 Please read the [README](https://github.com/czbiohub-sf/biahub/blob/main/README.md) for an overview of the project,
@@ -18,6 +24,11 @@ need to be proposed in a [pull request](https://github.com/czbiohub/biahub/pulls
 
 Follow [these instructions](https://docs.github.com/en/get-started/quickstart/fork-a-repo)
 to [fork](https://github.com/czbiohub/biahub/fork) the repository.
+
+## Registration methods and features
+
+Adding a method, a preprocessing block, a score metric or a setting to `estimate-transform`
+follows the [registration engine guide](https://github.com/czbiohub-sf/biahub/blob/main/docs/registration/contributing.md).
 
 ## Setting up a development environment
 

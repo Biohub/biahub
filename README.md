@@ -15,6 +15,9 @@ Bio-image analysis hub supporting high-throughput data reconstruction on HPC clu
 
 `biahub` was originally developed to reconstruct data acquired on the [mantis](https://doi.org/10.1093/pnasnexus/pgae323) microscope using the [shrimPy](https://github.com/czbiohub-sf/shrimPy) acquisition engine, and has since been extended to process diverse multimodal datasets. `biahub` reconstruction workflows rely on OME-ZARR datasets (for example, as created with [iohub](https://github.com/czbiohub-sf/iohub)) which enable efficient parallelization across compute nodes.
 
+> **Project status:** Active development. biahub is alpha software, and its
+> APIs, CLI, and configuration formats may change between releases.
+
 <!-- --8<-- [end:intro] -->
 
 <img src="docs/figures/dynacell_fig2.webp" alt="FOV reconstruction" width="80%">
@@ -56,6 +59,7 @@ Heavier or task-specific dependencies live in extras. Add them with `--extra`:
 | Extra | Installs | Needed for |
 | --- | --- | --- |
 | `segment` | `cellpose` | `biahub segment` |
+| `microsam` | `micro_sam` 2, Meta's SAM2 (opt-in, not in `all`) | `biahub segment` with `backend: microsam` |
 | `track` | `ultrack` | `biahub track` |
 | `stain` | `cytoland` (VisCy) | `biahub virtual-stain` |
 | `gui` | `napari`, `PyQt6` | interactive/visual commands |
@@ -66,6 +70,12 @@ uv sync --extra all
 # or, per command:
 uv run --extra stain biahub virtual-stain --help
 ```
+
+The `microsam` extra installs SAM2 from Meta's repository at a fixed commit. `micro_sam` 2.0.1 depends on
+the PyPI `sam2` package instead, a third-party upload of the same code, because Meta does not publish SAM2 on
+PyPI. With uv (`uv sync --extra microsam`) an override drops that package. pip ignores the override and
+installs both, which is the same code. The extra also pulls in `napari`/`PyQt6`. Its `pydantic<2.14` cap
+applies to every install from `uv.lock`, because the lock resolves one version for all extras.
 
 ### Development install
 
@@ -114,6 +124,7 @@ Some steps include an `estimate-*` command that writes a YAML of parameters you 
 | | |
 | `estimate-transform` | Estimate a transform series: registration between arms or stabilization over time |
 | `apply-transform` | Apply a transform series to positions |
+| `evaluate-transform` | Evaluate a transforms file in µm on held-out positions, against the unregistered pair |
 | `estimate-crop` | Estimate the crop region for dual-channel alignment |
 | | |
 | `estimate-stitch` | Estimate stitching parameters for positions |
@@ -155,7 +166,7 @@ biahub apply-transform    -m ./labelfree.zarr/*/*/* -c ./stabilization/transform
                           -o ./labelfree_stabilized.zarr
 
 # REGISTER (moving light-sheet onto the label-free reference; refine an existing transform
-# by giving it as `transform.seed` in the config)
+# by giving it as `transform.initial` in the config)
 biahub estimate-transform -m ./lightsheet_deskewed.zarr/0/0/0 \
                           -r ./labelfree_reconstructed.zarr/0/0/0 \
                           -c ./estimate-registration.yml -o ./registration/transforms.yml
@@ -256,4 +267,20 @@ The step modules are path-agnostic: each subworkflow is handed an input zarr, an
 ## Contributing
 
 We would appreciate bug reports and code contributions if you use this package. If you would like to contribute to this package, please read the [contributing guide](https://github.com/czbiohub-sf/biahub/blob/main/CONTRIBUTING.md).
+
+## Community
+
+Participation in biahub is governed by the
+[Contributor Covenant Code of Conduct](https://github.com/czbiohub-sf/biahub/blob/main/CODE_OF_CONDUCT.md).
+
+## Security
+
+Do not report security vulnerabilities in public issues. Follow our
+[security policy](https://github.com/czbiohub-sf/biahub/blob/main/SECURITY.md) to report them privately.
+
+## License
+
+[BSD-3-Clause](https://github.com/czbiohub-sf/biahub/blob/main/LICENSE.md)
+
+The optional `cpdino` extra installs [DINOv3](https://github.com/facebookresearch/dinov3), which is under the [DINOv3 License](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md), not BSD-3-Clause: it prohibits some uses (including military, weapons, nuclear, and ITAR-controlled work) and requires publications that use DINOv3 to acknowledge it.
 <!-- --8<-- [end:body] -->

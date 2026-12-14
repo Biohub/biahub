@@ -49,7 +49,7 @@ def local_executor_parameters(timeout_min: float, gpu: bool = True) -> dict:
     SLURM jobs get their GPU from ``slurm_gpus_per_node``/gres and their limit from
     ``slurm_time``, and ``debug`` runs in-process with the caller's GPU. submitit's local
     executor ignores both: it sets ``CUDA_VISIBLE_DEVICES`` only from the generic
-    ``gpus_per_node`` (otherwise every GPU is hidden and ``cellpose_device`` refuses), and
+    ``gpus_per_node`` (otherwise every GPU is hidden and ``segmentation_device`` refuses), and
     kills jobs after the generic ``timeout_min`` (default 2 minutes). Note that local jobs
     all run at once on the same GPU, so keep local runs to a few positions.
 
