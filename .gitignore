@@ -131,3 +131,6 @@ ENV/
 # when running `nextflow config` or a compile check.
 .nextflow/
 .nextflow.log*
+
+# imaging-qc environments built by nextflow/install_imaging_qc.sh
+.imaging-qc/

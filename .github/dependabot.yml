@@ -1,8 +1,6 @@
 version: 2
 updates:
-  # GitHub Actions only — keeps the exact @vX.Y.Z tags fresh. The Python side is covered
-  # by Dependabot security updates plus the weekly uv-lock workflow, so a
-  # per-package uv ecosystem here would only add noise.
+  # GitHub Actions — keeps the exact @vX.Y.Z tags fresh.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -16,3 +14,45 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # Python — the weekly uv.lock refresh. Replaces the uv-lock.yml workflow,
+  # which could no longer open its PR once GITHUB_TOKEN lost permission to
+  # create pull requests; Dependabot is not subject to that setting, and its
+  # PRs run pull-request-ci.yml like any other.
+  #
+  # This works only because nothing in uv.lock is private: imaging-qc-pipeline
+  # left pyproject.toml (#517) and is pinned in nextflow/imaging-qc.pin instead.
+  # A private git source added back here would make every update fail, as
+  # Dependabot has no credential for it.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Let a release age a week before it is proposed: most broken or malicious
+    # uploads are yanked within days.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build(deps):"
+    # Bump within the existing pyproject.toml constraints and touch only
+    # uv.lock, as `uv lock --upgrade` did. A release outside a constraint is
+    # skipped rather than widening the constraint.
+    versioning-strategy: lockfile-only
+    # Transitive dependencies too, not only those pyproject.toml names.
+    allow:
+      - dependency-type: all
+    # One PR for everything, like the old refresh PR, instead of one per package.
+    groups:
+      uv-lock:
+        patterns:
+          - "*"
+    ignore:
+      # Pinned to a commit on purpose (see the comments beside each in
+      # pyproject.toml). Moving one is a deliberate pyproject.toml edit, not a
+      # weekly bump.
+      - dependency-name: dinov3
+      - dependency-name: sam-2
+      - dependency-name: tracksdata
+      - dependency-name: ultrack
+      - dependency-name: waveorder
