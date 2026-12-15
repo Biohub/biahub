@@ -5,11 +5,12 @@
 // Python owns all dispatch logic via plan-stage (JSON); Nextflow owns fan-out,
 // barriers, and retries.
 //
-// `imaging-qc` is called bare, so activate an environment holding it before
-// launching (it comes from biahub's `qc` extra, which `all` leaves out):
+// `imaging-qc` is called bare, so put it on PATH before launching. It is not a
+// biahub dependency: install_imaging_qc.sh builds the commit that
+// imaging-qc.pin pins, in its own environment, and prints the directory to add
+// (check_environment() refuses any other commit):
 //
-//   uv sync --project <BIAHUB> --extra qc
-//   source <BIAHUB>/.venv/bin/activate
+//   export PATH="$(<BIAHUB>/nextflow/install_imaging_qc.sh):${PATH}"
 //   nextflow run nextflow/qc-standalone.nf -c nextflow/nextflow.config -profile slurm \
 //       --stages_manifest stages.csv --output <experiment-dir> -resume
 //

@@ -236,7 +236,9 @@ workflow {
 
     // Tasks call `biahub`/`viscy`/`imaging-qc`/`dca-validate` bare, so fail now if
     // the env isn't activated. `imaging-qc` and `dca-validate` are only required
-    // when their step is actually wired in.
+    // when their step is actually wired in, and `imaging-qc` must then be the
+    // commit nextflow/imaging-qc.pin pins (installed by
+    // nextflow/install_imaging_qc.sh, outside biahub's environment).
     def tools = ['biahub', 'viscy']
     if (qc_on)  tools << 'imaging-qc'
     if (dca_on) tools << 'dca-validate'
