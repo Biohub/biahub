@@ -186,6 +186,7 @@ def check_environment(tools) {
     def provided_by = [
         'viscy'     : "`viscy` comes from biahub's `stain` extra, which the default `uv sync` installs via the dev dependency group.",
         'imaging-qc': "`imaging-qc` is not part of biahub's environment. Install the pinned commit and put it on PATH with:\n    export PATH=\"\$(${projectDir}/install_imaging_qc.sh):\${PATH}\"",
+        'dca-validate': "`dca-validate` comes from biahub's `dca` extra, which `all` includes and the default `uv sync` installs via the dev dependency group.",
     ]
     tools.each { tool ->
         def proc = ['bash', '-c', "command -v ${tool}"].execute()
