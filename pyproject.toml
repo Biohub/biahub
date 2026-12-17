@@ -117,7 +117,11 @@ stain = ["cytoland"]
 # every `uv lock` need GitHub credentials. It runs from its own environment,
 # pinned in nextflow/imaging-qc.pin and built by nextflow/install_imaging_qc.sh.
 
-all = ["biahub[segment,track,gui,stain]"]
+# DCA v0.2 metadata for `biahub dca-finalize`: the dca_helpers metadata engine
+# (pinned below) and the AirTable client for the optional sample-sheet source.
+dca = ["dca_helpers", "pyairtable"]
+
+all = ["biahub[segment,track,gui,stain,dca]"]
 
 build = ["build", "twine"]
 
@@ -147,6 +151,9 @@ index-strategy = "unsafe-best-match"
 override-dependencies = ["sam2; sys_platform == 'never'"]
 
 [tool.uv.sources]
+# v0.2.11 is the first dynamic-cell-atlas-specs release with the metadata engine.
+dca_helpers = { git = "https://github.com/chanzuckerberg/dynamic-cell-atlas-specs.git", tag = "v0.2.11" }
+
 # Pin ultrack to royerlab/ultrack main at the #289 merge. #288 gives
 # Tracker.to_geff track_id/lineage_id/seg_id node props, related_objects pointing
 # at the label image, axes with units and scale (no z in 2D),
